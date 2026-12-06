@@ -6,7 +6,9 @@ import './dashboard.css'
 import Navbar from "../components/navbar/navbar";
 import TextsectionGemini from "../components/textarea/textareaGeminiTTS";
 import TextsectionChirp3 from "../components/textarea/textareaChirp3";
+import TextsectionElevenLabs from "../components/textarea/textareaElevenLabs";
 import { VoiceSelector } from "../components/voiceselector/voiceselector"
+import { ElevenLabsVoiceSelector } from "../components/voiceselector/ElevenLabsVoiceSelector";
 import Globalmenu from "../components/globalmenu/Globalmenu";
 import RecentCreations from "../components/recentscreations/recentCreations";
 import VoicePresetPanel from "../components/promptpresets/PromptPresets";
@@ -14,6 +16,7 @@ import VoicePresetPanel from "../components/promptpresets/PromptPresets";
 function Dashboard() {
   const [arrayCreazioni, setArrayCreazioni] = useState([]);
   const [voice, setVoice] = useState();
+  const [elevenLabsVoice, setElevenLabsVoice] = useState(null);
   const [model, setModel] = useState("GeminiTTS");
   const [promptStyle, setPromptStyle] = useState("");
   const [geminiMultiSpeaker, setGeminiMultiSpeaker] = useState(false);
@@ -44,13 +47,15 @@ function Dashboard() {
     if (nextModel !== "GeminiTTS") setGeminiMultiSpeaker(false);
   };
 
-  const canSynthesize = model === "GeminiTTS" && geminiMultiSpeaker
-    ? Boolean(
-        speakerVoices.speaker_1 &&
-        speakerVoices.speaker_2 &&
-        speakerVoices.speaker_1 !== speakerVoices.speaker_2
-      )
-    : Boolean(voice);
+  const canSynthesize = model === "ElevenLabs"
+    ? Boolean(elevenLabsVoice?.voiceId)
+    : model === "GeminiTTS" && geminiMultiSpeaker
+      ? Boolean(
+          speakerVoices.speaker_1 &&
+          speakerVoices.speaker_2 &&
+          speakerVoices.speaker_1 !== speakerVoices.speaker_2
+        )
+      : Boolean(voice);
 
   return (
     <PrivateRoute>
@@ -59,18 +64,25 @@ function Dashboard() {
         <section className="section-one has-prompt-presets">
           <div className="voice-recents-container">
             <Globalmenu voiceModel={handleModelChange} currentModel={model}></Globalmenu>
-            <VoiceSelector
-              onVoiceChange={setVoice}
-              voiceFromPreset={voice}
-              speakerMode={model === "GeminiTTS" && geminiMultiSpeaker ? "multi" : "single"}
-              speakerVoices={speakerVoices}
-              onSpeakerVoiceChange={(speakerId, voiceName) =>
-                setSpeakerVoices((previous) => ({
-                  ...previous,
-                  [speakerId]: previous[speakerId] === voiceName ? "" : voiceName,
-                }))
-              }
-            />
+            {model === "ElevenLabs" ? (
+              <ElevenLabsVoiceSelector
+                onVoiceChange={setElevenLabsVoice}
+                selectedVoiceId={elevenLabsVoice?.voiceId}
+              />
+            ) : (
+              <VoiceSelector
+                onVoiceChange={setVoice}
+                voiceFromPreset={voice}
+                speakerMode={model === "GeminiTTS" && geminiMultiSpeaker ? "multi" : "single"}
+                speakerVoices={speakerVoices}
+                onSpeakerVoiceChange={(speakerId, voiceName) =>
+                  setSpeakerVoices((previous) => ({
+                    ...previous,
+                    [speakerId]: previous[speakerId] === voiceName ? "" : voiceName,
+                  }))
+                }
+              />
+            )}
             <RecentCreations creations={arrayCreazioni} />
           </div>
           {model === "GeminiTTS" ? (
@@ -83,6 +95,12 @@ function Dashboard() {
               promptValue={promptStyle}
               onPromptChange={setPromptStyle}
             />
+          ) : model === "ElevenLabs" ? (
+            <TextsectionElevenLabs
+              voice={elevenLabsVoice}
+              onCreate={addCreazione}
+              synthesisRequest={synthesisRequest}
+            />
           ) : (
             <TextsectionChirp3
               voiceName={voice}
@@ -91,7 +109,7 @@ function Dashboard() {
             />
           )}
           <VoicePresetPanel
-            voiceName={voice}
+            voiceName={model === "ElevenLabs" ? null : voice}
             onLoadVoice={setVoice}
           />
         </section>

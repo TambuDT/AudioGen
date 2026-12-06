@@ -24,7 +24,7 @@ AudioGen è una web app per trasformare testo in audio, scegliere voci sintetich
 ## Funzionalità
 
 - **Text to Speech**: converte un testo in una traccia audio.
-- **Due modalità vocali**: Chirp3 e Gemini TTS.
+- **Tre modalità vocali**: Chirp3, Gemini TTS ed ElevenLabs.
 - **Selezione e anteprima delle voci**: ascolta i sample disponibili prima di generare l'audio.
 - **Prompt di stile**: con Gemini TTS puoi descrivere lo stile desiderato per la voce.
 - **Pronunce personalizzate**: associa parole a pronunce specifiche.
@@ -37,7 +37,7 @@ AudioGen è una web app per trasformare testo in audio, scegliere voci sintetich
 
 - **Frontend**: Next.js, React, Tone.js, FFmpeg.wasm
 - **Backend**: Node.js, Express
-- **Sintesi vocale**: Google Cloud Text-to-Speech e Gemini TTS
+- **Sintesi vocale**: Google Cloud Text-to-Speech, Gemini TTS ed ElevenLabs
 - **Deploy locale**: Docker e Docker Compose
 
 ## Avvio rapido con Docker

@@ -7,6 +7,7 @@ import './audioPlayer.css';
 function AudioPlayerRecents({ audioSrc, audioModel, audioName }) {
     
     const [fileName, setFileName] = useState(audioName);
+    const downloadExtension = audioSrc?.startsWith("data:audio/mpeg") ? "mp3" : "wav";
     const audioRef = useRef(null);
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
@@ -75,7 +76,7 @@ function AudioPlayerRecents({ audioSrc, audioModel, audioName }) {
                 value={currentTime}
                 onChange={handleSeek}
             />
-            <a className='custom-audio-player-download' href={audioSrc} download={`${fileName}.wav`}>
+            <a className='custom-audio-player-download' href={audioSrc} download={`${fileName}.${downloadExtension}`}>
                <FontAwesomeIcon icon={faDownload} />
             </a>
             <label className="custom-audio-player-model-type">{audioModel}</label>

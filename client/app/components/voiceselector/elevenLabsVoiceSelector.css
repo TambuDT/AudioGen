@@ -1,0 +1,214 @@
+.elevenlabs-source-switch {
+  min-width: 0;
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 8px;
+  background-color: #0c0c0e;
+  border: 1px solid var(--panel-border);
+  border-radius: 11px;
+}
+
+.elevenlabs-source-switch button {
+  min-width: 0;
+  min-height: 30px;
+  flex: 1;
+  padding: 0 9px;
+  color: var(--gray-6);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.elevenlabs-source-switch button:hover:not(.selected) {
+  color: var(--text-color);
+  background-color: #19191c;
+}
+
+.elevenlabs-source-switch button.selected {
+  color: #09090b;
+  background-color: var(--gray-7);
+}
+
+.elevenlabs-voice-name {
+  overflow: hidden;
+  color: var(--text-color);
+  font-size: 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-item .attributi-voce {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.elevenlabs-library-item {
+  cursor: default;
+}
+
+.elevenlabs-library-meta {
+  color: var(--gray-5);
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.elevenlabs-library-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.elevenlabs-add-voice-button {
+  min-height: 30px;
+  padding: 5px 12px;
+  color: #09090b;
+  background-color: var(--gray-7);
+  border: 1px solid var(--gray-7);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.elevenlabs-add-voice-button:hover:not(:disabled) {
+  background-color: #fff;
+}
+
+.elevenlabs-add-voice-button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.elevenlabs-owned-label {
+  color: var(--gray-5);
+  font-size: 11px;
+  text-align: right;
+}
+
+.elevenlabs-library-footer {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 2px;
+}
+
+.elevenlabs-load-more {
+  min-height: 32px;
+  padding: 6px 14px;
+  color: var(--gray-7);
+  background-color: var(--panel-raised);
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.elevenlabs-load-more:hover:not(:disabled) {
+  color: var(--text-color);
+  border-color: var(--gray-3);
+}
+
+.elevenlabs-load-more:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.elevenlabs-library-status {
+  margin: 0;
+  color: var(--gray-5);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.elevenlabs-preview-note {
+  color: #d7b98c;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.elevenlabs-voice-remove-button {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 5px 9px;
+  color: #ffb4b4;
+  background-color: transparent;
+  border: 1px solid #603333;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.elevenlabs-voice-remove-button:hover:not(:disabled) {
+  background-color: #3a2022;
+  border-color: #8a4a4a;
+}
+
+.elevenlabs-voice-remove-button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.elevenlabs-language-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  margin: -2px 0 8px;
+  color: var(--gray-7);
+  background-color: var(--panel-raised);
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.elevenlabs-language-chip button {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--gray-6);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.elevenlabs-language-chip button:hover {
+  color: var(--text-color);
+  background-color: #26262a;
+}
+
+.elevenlabs-plan-warning {
+  margin: 0 0 8px;
+  padding: 9px 11px;
+  color: #d7b98c;
+  background-color: #2a2318;
+  border: 1px solid #4a3a22;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.45;
+}

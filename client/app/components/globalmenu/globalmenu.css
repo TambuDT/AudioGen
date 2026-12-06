@@ -33,12 +33,16 @@
   min-width: 0;
   height: 32px;
   flex: 1;
+  padding: 0 8px;
+  overflow: hidden;
   color: var(--gray-6);
   background: transparent;
   border: 1px solid transparent;
   border-radius: 8px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
   transition: color 0.15s ease, background-color 0.15s ease;
 }

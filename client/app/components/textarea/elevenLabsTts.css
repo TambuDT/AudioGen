@@ -1,0 +1,84 @@
+.elevenlabs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--gray-6);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.elevenlabs-field select {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  color: var(--light-text-color);
+  background-color: #121214;
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  font: inherit;
+  font-size: 14px;
+}
+
+.elevenlabs-field select:focus {
+  outline: none;
+  border-color: var(--gray-4);
+}
+
+.elevenlabs-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.elevenlabs-slider {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: var(--gray-6);
+  font-size: 13px;
+}
+
+.elevenlabs-slider > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.elevenlabs-slider strong {
+  color: var(--gray-7);
+  font-family: monospace;
+  font-size: 12px;
+}
+
+.elevenlabs-slider input[type="range"] {
+  width: 100%;
+  accent-color: var(--gray-6);
+}
+
+.elevenlabs-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gray-6);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.elevenlabs-toggle input {
+  accent-color: var(--gray-6);
+}
+
+.elevenlabs-character-count {
+  margin: 0;
+  color: var(--gray-5);
+  font-size: 12px;
+  text-align: right;
+}
+
+@media (max-width: 520px) {
+  .elevenlabs-settings-grid {
+    grid-template-columns: 1fr;
+  }
+}

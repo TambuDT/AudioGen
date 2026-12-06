@@ -24,6 +24,14 @@ function Globalmenu({ voiceModel, currentModel }) {
         >
           Chirp3
         </button>
+        <button
+          type="button"
+          aria-pressed={currentModel === "ElevenLabs"}
+          className={currentModel === "ElevenLabs" ? "selected" : ""}
+          onClick={() => voiceModel("ElevenLabs")}
+        >
+          ElevenLabs
+        </button>
       </div>
     </div>
   );
