@@ -101,7 +101,23 @@ function isProfileImageForVoice(file, voiceId) {
   );
 }
 
-export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
+const CLONE_MAX_FILE_BYTES = 10 * 1024 * 1024;
+const CLONE_MAX_FILES = 25;
+const CLONE_AUDIO_EXTENSIONS = /\.(mp3|wav|m4a|ogg|flac|aac|webm|opus|aiff?|wma)$/i;
+
+function formatFileSize(bytes) {
+  const value = Number(bytes) || 0;
+  if (value >= 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(value / 1024))} KB`;
+}
+
+export function ElevenLabsVoiceSelector({
+  onVoiceChange,
+  selectedVoiceId,
+  speakerMode = "single",
+  speakerVoices = {},
+  onSpeakerVoiceChange,
+}) {
   const [tab, setTab] = useState("mine");
   const [voices, setVoices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -132,6 +148,14 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
   const [removingVoiceId, setRemovingVoiceId] = useState(null);
   const [voiceRemoveError, setVoiceRemoveError] = useState("");
 
+  const [cloneName, setCloneName] = useState("");
+  const [cloneDescription, setCloneDescription] = useState("");
+  const [cloneFiles, setCloneFiles] = useState([]);
+  const [cloneRemoveNoise, setCloneRemoveNoise] = useState(false);
+  const [cloneError, setCloneError] = useState("");
+  const [cloneMessage, setCloneMessage] = useState("");
+  const [isCloning, setIsCloning] = useState(false);
+
   const [playingVoiceId, setPlayingVoiceId] = useState(null);
   const [previewNotes, setPreviewNotes] = useState({});
   const audioRefs = useRef({});
@@ -140,6 +164,12 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
   const databases = useRef(new Databases(client));
   const storage = useRef(new Storage(client));
   const profileImageInputRefs = useRef({});
+
+  const isMultiSpeaker = speakerMode === "multi";
+
+  useEffect(() => {
+    if (isMultiSpeaker) setTab("mine");
+  }, [isMultiSpeaker]);
 
   const fetchMyVoices = useCallback(async (signal) => {
     const response = await axios.get(`${SERVER_URL}/elevenlabs/voices`, { signal });
@@ -395,6 +425,11 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
     [voices]
   );
 
+  const clonedVoices = useMemo(
+    () => voices.filter((voice) => voice.category === "cloned"),
+    [voices]
+  );
+
   const handleSelect = useCallback(
     (voice) => {
       const isSelected = selectedVoiceId === voice.voiceId;
@@ -449,13 +484,18 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
     setPreviewNotes((previous) => ({
       ...previous,
       [voice.voiceId]:
-        "Anteprima ufficiale: questa voce richiede un piano ElevenLabs a pagamento per la sintesi via API.",
+        "Anteprima ufficiale ElevenLabs: l'anteprima in italiano non è disponibile in questo momento.",
     }));
   }, []);
 
   const toggleVoiceInfo = useCallback(
     (event, voice) => {
       event.stopPropagation();
+
+      if (isMultiSpeaker) {
+        setExpandedVoiceId((current) => (current === voice.voiceId ? null : voice.voiceId));
+        return;
+      }
 
       if (selectedVoiceId !== voice.voiceId) {
         onVoiceChange?.({ voiceId: voice.voiceId, name: getDisplayName(voice) });
@@ -465,7 +505,7 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
 
       setExpandedVoiceId((current) => (current === voice.voiceId ? null : voice.voiceId));
     },
-    [getDisplayName, onVoiceChange, selectedVoiceId]
+    [getDisplayName, isMultiSpeaker, onVoiceChange, selectedVoiceId]
   );
 
   const handleRemoveVoice = useCallback(
@@ -495,6 +535,14 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
         delete fallbackPreviewRef.current[voice.voiceId];
 
         if (selectedVoiceId === voice.voiceId) onVoiceChange?.(null);
+        if (isMultiSpeaker) {
+          if (speakerVoices.speaker_1 === voice.voiceId) {
+            onSpeakerVoiceChange?.("speaker_1", voice.voiceId);
+          }
+          if (speakerVoices.speaker_2 === voice.voiceId) {
+            onSpeakerVoiceChange?.("speaker_2", voice.voiceId);
+          }
+        }
         if (expandedVoiceId === voice.voiceId) setExpandedVoiceId(null);
         setLibraryMessage(`"${displayName}" rimossa dal tuo account ElevenLabs.`);
       } catch (err) {
@@ -506,7 +554,15 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
         setRemovingVoiceId(null);
       }
     },
-    [expandedVoiceId, getDisplayName, onVoiceChange, selectedVoiceId]
+    [
+      expandedVoiceId,
+      getDisplayName,
+      isMultiSpeaker,
+      onSpeakerVoiceChange,
+      onVoiceChange,
+      selectedVoiceId,
+      speakerVoices,
+    ]
   );
 
   const handleMetaChange = useCallback((voiceId, field, value) => {
@@ -685,8 +741,130 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
     [fetchMyVoices, getDisplayName, onVoiceChange, ownedVoiceIds, plan.isFree]
   );
 
+  const handleCloneFilesChange = useCallback((event) => {
+    const selectedFiles = Array.from(event.target.files || []);
+    setCloneError("");
+
+    if (selectedFiles.length === 0) {
+      setCloneFiles([]);
+      return;
+    }
+    if (selectedFiles.length > CLONE_MAX_FILES) {
+      setCloneFiles([]);
+      setCloneError(`Puoi caricare al massimo ${CLONE_MAX_FILES} file audio.`);
+      return;
+    }
+
+    const invalidTypeFile = selectedFiles.find(
+      (file) => !file.type.startsWith("audio/") && !CLONE_AUDIO_EXTENSIONS.test(file.name)
+    );
+    if (invalidTypeFile) {
+      setCloneFiles([]);
+      setCloneError(`"${invalidTypeFile.name}" non è un file audio supportato.`);
+      return;
+    }
+
+    const oversizedFile = selectedFiles.find((file) => file.size > CLONE_MAX_FILE_BYTES);
+    if (oversizedFile) {
+      setCloneFiles([]);
+      setCloneError(`"${oversizedFile.name}" supera i 10 MB. Scegli un file più piccolo.`);
+      return;
+    }
+
+    setCloneFiles(selectedFiles);
+  }, []);
+
+  const handleCloneVoice = useCallback(
+    async (event) => {
+      event.preventDefault();
+      if (isCloning) return;
+
+      const name = cloneName.trim();
+      if (!name) {
+        setCloneError("Inserisci un nome per la voce clonata.");
+        return;
+      }
+      if (cloneFiles.length === 0) {
+        setCloneError("Seleziona almeno un file audio da clonare.");
+        return;
+      }
+
+      try {
+        setIsCloning(true);
+        setCloneError("");
+        setCloneMessage("");
+
+        const formData = new FormData();
+        formData.append("name", name);
+        if (cloneDescription.trim()) {
+          formData.append("description", cloneDescription.trim());
+        }
+        formData.append("remove_background_noise", cloneRemoveNoise ? "true" : "false");
+        cloneFiles.forEach((file) => formData.append("files", file, file.name));
+
+        const response = await axios.post(`${SERVER_URL}/elevenlabs/voices/clone`, formData, {
+          timeout: 180000,
+          maxBodyLength: Infinity,
+          maxContentLength: Infinity,
+        });
+
+        const newVoiceId = response.data?.voiceId;
+        const updatedVoices = await fetchMyVoices();
+
+        setCloneName("");
+        setCloneDescription("");
+        setCloneFiles([]);
+        setCloneRemoveNoise(false);
+
+        if (newVoiceId) {
+          const addedVoice = updatedVoices.find((item) => item.voiceId === newVoiceId) || {
+            voiceId: newVoiceId,
+            name,
+          };
+          if (response.data?.requiresVerification) {
+            setCloneMessage(
+              `"${addedVoice.name}" è stata creata, ma ElevenLabs richiede una verifica prima di poterla usare.`
+            );
+          } else if (isMultiSpeaker) {
+            setCloneMessage(`"${addedVoice.name || name}" clonata. Assegnala a uno speaker.`);
+          } else {
+            onVoiceChange?.({ voiceId: addedVoice.voiceId, name: addedVoice.name || name });
+            setCloneMessage(`"${addedVoice.name || name}" clonata e selezionata.`);
+          }
+        } else {
+          setCloneMessage(`"${name}" clonata.`);
+        }
+        setTab("mine");
+      } catch (err) {
+        console.error("Errore clonazione voce ElevenLabs:", err);
+        setCloneError(
+          err.response?.data?.error ||
+            "Impossibile clonare la voce. Controlla i file audio e riprova."
+        );
+      } finally {
+        setIsCloning(false);
+      }
+    },
+    [
+      cloneDescription,
+      cloneFiles,
+      cloneName,
+      cloneRemoveNoise,
+      fetchMyVoices,
+      isCloning,
+      isMultiSpeaker,
+      onVoiceChange,
+    ]
+  );
+
   const renderMyVoiceItem = (voice) => {
-    const isSelected = selectedVoiceId === voice.voiceId;
+    const assignedSpeaker = isMultiSpeaker
+      ? Object.entries(speakerVoices).find(
+          ([, assignedVoiceId]) => assignedVoiceId === voice.voiceId
+        )?.[0]
+      : null;
+    const isSingleSelected = selectedVoiceId === voice.voiceId;
+    const isSelected = isMultiSpeaker ? Boolean(assignedSpeaker) : isSingleSelected;
     const isPlaying = playingVoiceId === voice.voiceId;
     const displayName = getDisplayName(voice);
     const meta = voiceMeta[voice.voiceId] || EMPTY_VOICE_META;
@@ -701,23 +879,29 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
           })
         : null;
     const previewSrc = `${SERVER_URL}/elevenlabs/preview/${encodeURIComponent(voice.voiceId)}`;
-    const isPanelOpen = isSelected && expandedVoiceId === voice.voiceId;
+    const isPanelOpen = isMultiSpeaker
+      ? expandedVoiceId === voice.voiceId
+      : isSingleSelected && expandedVoiceId === voice.voiceId;
 
     return (
       <div
         key={`mine-${voice.voiceId}`}
         className={`music-item${isSelected ? " selected" : ""}`}
-        role="option"
-        aria-selected={isSelected}
-        tabIndex={0}
-        onClick={() => handleSelect(voice)}
-        onKeyDown={(event) => {
-          if (event.target.tagName === "INPUT" || event.target.tagName === "BUTTON") return;
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            handleSelect(voice);
-          }
-        }}
+        role={isMultiSpeaker ? "listitem" : "option"}
+        aria-selected={isMultiSpeaker ? undefined : isSingleSelected}
+        tabIndex={isMultiSpeaker ? undefined : 0}
+        onClick={isMultiSpeaker ? undefined : () => handleSelect(voice)}
+        onKeyDown={
+          isMultiSpeaker
+            ? undefined
+            : (event) => {
+                if (event.target.tagName === "INPUT" || event.target.tagName === "BUTTON") return;
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  handleSelect(voice);
+                }
+              }
+        }
       >
         <div className="voce-item-upper">
           <audio
@@ -804,7 +988,11 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
 
           <div className="voice-item-middle-upper">
             <input
-              className={isSelected ? "voice-name-input-selected" : "voice-name-input"}
+              className={
+                !isMultiSpeaker && isSingleSelected
+                  ? "voice-name-input-selected"
+                  : "voice-name-input"
+              }
               value={meta.vocePersonalizzata}
               placeholder={voice.name}
               aria-label={`Nome personalizzato per ${voice.name}`}
@@ -826,17 +1014,23 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
           </div>
 
           <div className="voice-item-right-upper">
-            <div
-              className={
-                isSelected ? "outer-selection-circle-selected" : "outer-selection-circle"
-              }
-            >
+            {!isMultiSpeaker && (
               <div
                 className={
-                  isSelected ? "inner-selection-circle-selected" : "inner-selection-circle"
+                  isSingleSelected
+                    ? "outer-selection-circle-selected"
+                    : "outer-selection-circle"
                 }
-              ></div>
-            </div>
+              >
+                <div
+                  className={
+                    isSingleSelected
+                      ? "inner-selection-circle-selected"
+                      : "inner-selection-circle"
+                  }
+                ></div>
+              </div>
+            )}
             <button
               type="button"
               className="open-close-voice-info"
@@ -850,6 +1044,33 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
             </button>
           </div>
         </div>
+
+        {isMultiSpeaker && (
+          <div className="speaker-assignment-buttons" role="group" aria-label={`Assegna ${displayName}`}>
+            {["speaker_1", "speaker_2"].map((speakerId, index) => {
+              const otherSpeakerId =
+                speakerId === "speaker_1" ? "speaker_2" : "speaker_1";
+              const assignedHere = speakerVoices[speakerId] === voice.voiceId;
+              const assignedElsewhere =
+                speakerVoices[otherSpeakerId] === voice.voiceId && !assignedHere;
+              return (
+                <button
+                  key={speakerId}
+                  type="button"
+                  className={`speaker-assignment-button ${assignedHere ? "assigned" : ""}`}
+                  disabled={assignedElsewhere}
+                  aria-pressed={assignedHere}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onSpeakerVoiceChange?.(speakerId, voice.voiceId);
+                  }}
+                >
+                  Speaker {index + 1}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {isPanelOpen && (
           <>
@@ -1003,7 +1224,12 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
 
   return (
     <div className="musicpicker-container">
-      <h1 className="music-section-title">Selezione voci</h1>
+      <h1 className="music-section-title">
+        {isMultiSpeaker ? "Voci per speaker" : "Selezione voci"}
+      </h1>
+      {isMultiSpeaker && (
+        <p className="speaker-selector-hint">Assegna una voce a ciascuno speaker.</p>
+      )}
 
       <div className="elevenlabs-source-switch" role="group" aria-label="Fonte delle voci">
         <button
@@ -1022,6 +1248,17 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
         >
           Libreria
         </button>
+        <button
+          type="button"
+          className={tab === "clone" ? "selected" : ""}
+          aria-pressed={tab === "clone"}
+          onClick={() => {
+            setTab("clone");
+            setCloneError("");
+          }}
+        >
+          Clona voce
+        </button>
       </div>
 
       {tab === "mine" ? (
@@ -1035,6 +1272,10 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
           )}
           {libraryMessage && (
             <p className="elevenlabs-library-status" role="status">{libraryMessage}</p>
+          )}
+
+          {cloneMessage && (
+            <p className="elevenlabs-library-status" role="status">{cloneMessage}</p>
           )}
 
           <input
@@ -1058,7 +1299,7 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
             <p className="voice-search-empty" role="status">Nessuna voce trovata.</p>
           )}
         </>
-      ) : (
+      ) : tab === "library" ? (
         <>
           <p className="speaker-selector-hint">
             Cerca per nome oppure filtra per lingua: IT, EN, ES… oppure italiano, inglese.
@@ -1140,6 +1381,135 @@ export function ElevenLabsVoiceSelector({ onVoiceChange, selectedVoiceId }) {
               )}
             </div>
           )}
+        </>
+      ) : (
+        <>
+          <p className="speaker-selector-hint">
+            Clona una voce dai tuoi file audio. La nuova voce compare in "Le mie voci".
+          </p>
+
+          {plan.isFree && (
+            <p className="elevenlabs-plan-warning" role="note">
+              Piano {plan.tier || "free"}: la clonazione delle voci non è disponibile con il piano gratuito.
+            </p>
+          )}
+
+          {cloneError && (
+            <p className="error-message" role="alert">{cloneError}</p>
+          )}
+          {voiceRemoveError && (
+            <p className="error-message" role="alert">{voiceRemoveError}</p>
+          )}
+
+          <div className="elevenlabs-cloned-list">
+            <div className="elevenlabs-cloned-list-head">
+              <span>Voci clonate</span>
+              <strong>{clonedVoices.length}</strong>
+            </div>
+            {clonedVoices.length === 0 ? (
+              <p className="elevenlabs-clone-hint">
+                Nessuna voce clonata presente nel tuo account.
+              </p>
+            ) : (
+              <ul>
+                {clonedVoices.map((voice) => {
+                  const displayName = getDisplayName(voice);
+                  return (
+                    <li key={voice.voiceId}>
+                      <div className="elevenlabs-cloned-voice-info">
+                        <span className="elevenlabs-voice-name">{displayName}</span>
+                        <span className="elevenlabs-clone-hint">Voce clonata</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="elevenlabs-voice-remove-button"
+                        onClick={() => handleRemoveVoice(voice)}
+                        disabled={removingVoiceId !== null}
+                      >
+                        <FontAwesomeIcon icon={faTrash} />
+                        {removingVoiceId === voice.voiceId ? "Elimino..." : "Elimina"}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          <form className="elevenlabs-clone-form" onSubmit={handleCloneVoice}>
+            <label>
+              <span>Nome voce *</span>
+              <input
+                type="text"
+                value={cloneName}
+                onChange={(event) => setCloneName(event.target.value)}
+                placeholder="Es. La mia voce"
+                maxLength={100}
+                required
+              />
+            </label>
+            <label>
+              <span>Descrizione</span>
+              <input
+                type="text"
+                value={cloneDescription}
+                onChange={(event) => setCloneDescription(event.target.value)}
+                placeholder="Es. Voce calda per spot radio"
+                maxLength={500}
+              />
+            </label>
+            <label>
+              <span>File audio *</span>
+              <input
+                type="file"
+                accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac,.webm,.opus"
+                multiple
+                onChange={handleCloneFilesChange}
+              />
+            </label>
+            {cloneFiles.length > 0 && (
+              <ul className="elevenlabs-clone-file-list">
+                {cloneFiles.map((file) => (
+                  <li key={`${file.name}-${file.size}`}>
+                    <span>{file.name}</span>
+                    <span>{formatFileSize(file.size)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <label className="elevenlabs-clone-checkbox">
+              <input
+                type="checkbox"
+                checked={cloneRemoveNoise}
+                onChange={(event) => setCloneRemoveNoise(event.target.checked)}
+              />
+              <span>Rimuovi il rumore di fondo</span>
+            </label>
+            <p className="elevenlabs-clone-hint">
+              Usa campioni chiari, senza musica, di almeno 30 secondi. Attiva la rimozione del
+              rumore solo se i campioni sono rumorosi. Massimo 10 MB per file.
+            </p>
+            <div className="elevenlabs-clone-actions">
+              <button
+                type="submit"
+                className="elevenlabs-clone-submit"
+                disabled={isCloning || plan.isFree}
+              >
+                {isCloning ? "Clonazione in corso..." : "Clona voce"}
+              </button>
+              <button
+                type="button"
+                className="elevenlabs-clone-cancel"
+                onClick={() => {
+                  setTab("mine");
+                  setCloneError("");
+                }}
+                disabled={isCloning}
+              >
+                Annulla
+              </button>
+            </div>
+          </form>
         </>
       )}
     </div>

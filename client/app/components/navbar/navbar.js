@@ -2,14 +2,18 @@ import React, { useState } from 'react'
 import "./navbar.css"
 import { LuAudioWaveform } from "react-icons/lu";
 import { account } from '@/app/appwrite/appwrite';
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowRightFromBracket } from '@fortawesome/free-solid-svg-icons/faArrowRightFromBracket';
 import { faPlay } from '@fortawesome/free-solid-svg-icons/faPlay';
 import { faBolt } from '@fortawesome/free-solid-svg-icons/faBolt';
+import { faCircleInfo } from '@fortawesome/free-solid-svg-icons/faCircleInfo';
+import { faArrowLeft } from '@fortawesome/free-solid-svg-icons/faArrowLeft';
 function Navbar({ page, onSynthesize, canSynthesize = true }) {
 
   const router = useRouter();
+  const pathname = usePathname();
+  const isLimitsPage = pathname === "/limiti-account";
 
   const [loggedInUser, setLoggedInUser] = useState(true); // o il tuo stato reale
 
@@ -31,16 +35,39 @@ function Navbar({ page, onSynthesize, canSynthesize = true }) {
         <ul className="nav-middle">
         </ul>
         <li className="buttons-conteiner">
-          <button
-            type="button"
-            className='sintetizza-button'
-            onClick={onSynthesize}
-            disabled={!canSynthesize}
-            aria-label="Sintetizza audio"
-          >
-            <FontAwesomeIcon icon={faBolt} />
-            <span className="text">Genera</span>
-          </button>
+          {isLimitsPage ? (
+            <button
+              type="button"
+              className="limits-nav-button"
+              onClick={() => router.push("/dashboard")}
+              aria-label="Torna alla dashboard"
+            >
+              <FontAwesomeIcon icon={faArrowLeft} />
+              <span className="text">Dashboard</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="limits-nav-button"
+                onClick={() => router.push("/limiti-account")}
+                aria-label="Limiti account ElevenLabs"
+              >
+                <FontAwesomeIcon icon={faCircleInfo} />
+                <span className="text">Limiti account</span>
+              </button>
+              <button
+                type="button"
+                className='sintetizza-button'
+                onClick={onSynthesize}
+                disabled={!canSynthesize}
+                aria-label="Sintetizza audio"
+              >
+                <FontAwesomeIcon icon={faBolt} />
+                <span className="text">Genera</span>
+              </button>
+            </>
+          )}
           <hr className='button-separator'></hr>
           <button type="button" className="logout-button" onClick={logout}>
             <FontAwesomeIcon icon={faArrowRightFromBracket} />

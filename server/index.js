@@ -159,6 +159,9 @@ function elevenLabsMessage(error) {
     if (detail?.code === "paid_plan_required") {
         return "Questa voce richiede un piano ElevenLabs a pagamento: le voci della libreria non sono utilizzabili via API con il piano gratuito.";
     }
+    if (detail?.code === "voice_limit_reached" || detail?.code === "max_voice_limit_reached" || /voice[ _]limit|maximum number of voices/i.test(detail?.message || "")) {
+        return "Limite voci ElevenLabs raggiunto: rimuovi una voce oppure passa a un piano superiore.";
+    }
     if (detail?.message) return detail.message;
     if (Array.isArray(detail) && detail[0]?.msg) return detail[0].msg;
     if (status === 401) return "Chiave API ElevenLabs non valida.";
@@ -171,6 +174,81 @@ function elevenLabsStatus(error, fallback = 500) {
     const status = error?.response?.status;
     if ([400, 401, 402, 403, 404, 422, 429].includes(status)) return status;
     return fallback;
+}
+
+async function requestElevenLabsAudio(url, body, apiKey, requestedFormat) {
+    const normalizedFormat =
+        typeof requestedFormat === "string" ? requestedFormat.trim().toLowerCase() : "";
+    const wantsWav = !normalizedFormat || normalizedFormat.startsWith("wav");
+    const candidates = wantsWav ? ["wav_44100", "wav_24000"] : ["mp3_44100_128"];
+    const mimeType = wantsWav ? "audio/wav" : "audio/mpeg";
+    let lastError;
+
+    for (let index = 0; index < candidates.length; index += 1) {
+        try {
+            const response = await axios.post(url, body, {
+                headers: {
+                    "xi-api-key": apiKey,
+                    "Content-Type": "application/json",
+                    Accept: mimeType,
+                },
+                params: { output_format: candidates[index] },
+                responseType: "arraybuffer",
+            });
+            return { response, mimeType };
+        } catch (error) {
+            lastError = error;
+            const canFallback =
+                index < candidates.length - 1 && error?.response?.status === 403;
+            if (!canFallback) throw error;
+        }
+    }
+
+    throw lastError;
+}
+
+async function getElevenLabsCharacterUsage(apiKey) {
+    const response = await axios.get(`${ELEVENLABS_BASE_URL}/v1/user/subscription`, {
+        headers: { "xi-api-key": apiKey, Accept: "application/json" },
+    });
+    const data = response.data || {};
+    return {
+        characterCount: Number(data.character_count) || 0,
+        characterLimit: Number(data.character_limit) || 0,
+    };
+}
+
+async function checkElevenLabsCharacterBudget(apiKey, requiredCharacters) {
+    let usage;
+    try {
+        usage = await getElevenLabsCharacterUsage(apiKey);
+    } catch (error) {
+        return {
+            allowed: false,
+            status: elevenLabsStatus(error, 502),
+            error: `Impossibile verificare il limite caratteri ElevenLabs: ${elevenLabsMessage(error)}`,
+        };
+    }
+
+    const { characterCount, characterLimit } = usage;
+    if (characterLimit <= 0) return { allowed: true };
+
+    const remaining = Math.max(0, characterLimit - characterCount);
+    if (characterCount >= characterLimit) {
+        return {
+            allowed: false,
+            status: 402,
+            error: `Limite caratteri ElevenLabs raggiunto (${characterCount.toLocaleString("it-IT")} / ${characterLimit.toLocaleString("it-IT")}). Le generazioni sono sospese fino al rinnovo del piano.`,
+        };
+    }
+    if (requiredCharacters > 0 && requiredCharacters > remaining) {
+        return {
+            allowed: false,
+            status: 402,
+            error: `Servono ${requiredCharacters.toLocaleString("it-IT")} caratteri, ma ne restano solo ${remaining.toLocaleString("it-IT")} nel piano ElevenLabs. Riduci il testo oppure aspetta il rinnovo.`,
+        };
+    }
+    return { allowed: true, remaining };
 }
 
 function normalizeVoiceSettings(settings) {
@@ -274,10 +352,25 @@ app.get("/elevenlabs/subscription", async (req, res) => {
         res.json({
             tier,
             isFree: tier.toLowerCase() === "free",
+            status: data.status || "",
             characterCount: Number(data.character_count) || 0,
             characterLimit: Number(data.character_limit) || 0,
+            characterRefreshPeriod: data.character_refresh_period || "",
+            nextCharacterCountResetUnix: Number(data.next_character_count_reset_unix) || null,
+            voiceSlotsUsed: Number(data.voice_slots_used) || 0,
             voiceLimit: Number(data.voice_limit) || 0,
+            professionalVoiceSlotsUsed: Number(data.professional_voice_slots_used) || 0,
             professionalVoiceLimit: Number(data.professional_voice_limit) || 0,
+            voiceAddEditCounter: Number(data.voice_add_edit_counter) || 0,
+            maxVoiceAddEdits: Number(data.max_voice_add_edits) || 0,
+            canExtendCharacterLimit: Boolean(data.can_extend_character_limit),
+            maxCharacterLimitExtension: Number(data.max_character_limit_extension) || 0,
+            canExtendVoiceLimit: Boolean(data.can_extend_voice_limit),
+            canUseInstantVoiceCloning: Boolean(data.can_use_instant_voice_cloning),
+            canUseProfessionalVoiceCloning: Boolean(data.can_use_professional_voice_cloning),
+            currentOverage: Number(data.current_overage?.amount) || 0,
+            currency: data.currency || "",
+            billingPeriod: data.billing_period || "",
         });
     } catch (error) {
         console.error("Errore piano ElevenLabs:", elevenLabsMessage(error));
@@ -335,6 +428,46 @@ app.get("/elevenlabs/library", async (req, res) => {
     }
 });
 
+app.post(
+    "/elevenlabs/voices/clone",
+    express.raw({ type: "multipart/form-data", limit: "60mb" }),
+    async (req, res) => {
+        const apiKey = getElevenLabsKey();
+        if (!apiKey) {
+            return res.status(500).json({ error: "Chiave API ElevenLabs non configurata sul server." });
+        }
+
+        const contentType = req.headers["content-type"];
+        if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+            return res.status(400).json({ error: "Caricare almeno un file audio per clonare la voce." });
+        }
+        if (typeof contentType !== "string" || !contentType.toLowerCase().startsWith("multipart/form-data")) {
+            return res.status(400).json({ error: "Formato richiesta non valido: serve multipart/form-data." });
+        }
+
+        try {
+            const response = await axios.post(`${ELEVENLABS_BASE_URL}/v1/voices/add`, req.body, {
+                headers: {
+                    "xi-api-key": apiKey,
+                    "Content-Type": contentType,
+                    Accept: "application/json",
+                },
+                maxBodyLength: Infinity,
+                maxContentLength: Infinity,
+            });
+
+            res.json({
+                voiceId: response.data?.voice_id || "",
+                requiresVerification: Boolean(response.data?.requires_verification),
+                libraryVoiceMatch: response.data?.library_voice_match || null,
+            });
+        } catch (error) {
+            console.error("Errore clonazione voce ElevenLabs:", elevenLabsMessage(error));
+            res.status(elevenLabsStatus(error)).json({ error: elevenLabsMessage(error) });
+        }
+    }
+);
+
 app.delete("/elevenlabs/voices/:voiceId", async (req, res) => {
     const apiKey = getElevenLabsKey();
     if (!apiKey) {
@@ -391,6 +524,11 @@ app.get("/elevenlabs/preview/:voiceId", async (req, res) => {
             res.set("Content-Type", "audio/mpeg");
             res.set("Cache-Control", "public, max-age=86400");
             return res.sendFile(cacheFilePath);
+        }
+
+        const budget = await checkElevenLabsCharacterBudget(apiKey, ELEVENLABS_PREVIEW_TEXT.length);
+        if (!budget.allowed) {
+            return res.status(budget.status).json({ error: budget.error });
         }
 
         const response = await axios.post(
@@ -473,9 +611,6 @@ app.post("/elevenlabs/synthesize", async (req, res) => {
         return res.status(400).json({ error: "Selezionare una voce ElevenLabs." });
     }
 
-    const format = typeof outputFormat === "string" && outputFormat.trim()
-        ? outputFormat.trim()
-        : "mp3_44100_128";
     const requestBody = {
         text: text.trim(),
         model_id: typeof modelId === "string" && modelId.trim() ? modelId.trim() : "eleven_multilingual_v2",
@@ -483,28 +618,96 @@ app.post("/elevenlabs/synthesize", async (req, res) => {
     const settings = normalizeVoiceSettings(voiceSettings);
     if (Object.keys(settings).length > 0) requestBody.voice_settings = settings;
 
+    const budget = await checkElevenLabsCharacterBudget(apiKey, text.trim().length);
+    if (!budget.allowed) {
+        return res.status(budget.status).json({ error: budget.error });
+    }
+
     try {
-        const response = await axios.post(
+        const { response, mimeType } = await requestElevenLabsAudio(
             `${ELEVENLABS_BASE_URL}/v1/text-to-speech/${encodeURIComponent(voiceId.trim())}`,
             requestBody,
-            {
-                headers: {
-                    "xi-api-key": apiKey,
-                    "Content-Type": "application/json",
-                    Accept: "audio/mpeg",
-                },
-                params: { output_format: format },
-                responseType: "arraybuffer",
-            }
+            apiKey,
+            outputFormat
         );
 
         res.json({
             success: true,
-            mimeType: "audio/mpeg",
+            mimeType,
             audioContent: Buffer.from(response.data).toString("base64"),
         });
     } catch (error) {
         console.error("Errore sintesi ElevenLabs:", elevenLabsMessage(error));
+        res.status(elevenLabsStatus(error)).json({ error: elevenLabsMessage(error) });
+    }
+});
+
+app.post("/elevenlabs/dialogue", async (req, res) => {
+    const apiKey = getElevenLabsKey();
+    if (!apiKey) {
+        return res.status(500).json({ error: "Chiave API ElevenLabs non configurata sul server." });
+    }
+
+    const { inputs, modelId, voiceSettings, outputFormat } = req.body || {};
+    if (!Array.isArray(inputs) || inputs.length === 0) {
+        return res.status(400).json({ error: "Fornire almeno una battuta per la sintesi multi-speaker." });
+    }
+
+    const normalizedInputs = inputs.map((item) => ({
+        text: typeof item?.text === "string" ? item.text.trim() : "",
+        voiceId:
+            typeof item?.voiceId === "string"
+                ? item.voiceId.trim()
+                : typeof item?.voice_id === "string"
+                    ? item.voice_id.trim()
+                    : "",
+    }));
+    if (normalizedInputs.some((item) => !item.text || !item.voiceId)) {
+        return res.status(400).json({ error: "Ogni battuta deve avere un testo e una voce." });
+    }
+
+    const requestBody = {
+        inputs: normalizedInputs.map((item) => ({ text: item.text, voice_id: item.voiceId })),
+        model_id: typeof modelId === "string" && modelId.trim() ? modelId.trim() : "eleven_v4",
+    };
+
+    const settings = {};
+    if (voiceSettings && typeof voiceSettings === "object") {
+        const stability = Number(voiceSettings.stability);
+        if (Number.isFinite(stability)) settings.stability = stability;
+        const similarity = Number(
+            voiceSettings.similarity !== undefined
+                ? voiceSettings.similarity
+                : voiceSettings.similarity_boost
+        );
+        if (Number.isFinite(similarity)) settings.similarity = similarity;
+    }
+    if (Object.keys(settings).length > 0) requestBody.settings = settings;
+
+    const requiredCharacters = normalizedInputs.reduce(
+        (total, item) => total + item.text.length,
+        0
+    );
+    const budget = await checkElevenLabsCharacterBudget(apiKey, requiredCharacters);
+    if (!budget.allowed) {
+        return res.status(budget.status).json({ error: budget.error });
+    }
+
+    try {
+        const { response, mimeType } = await requestElevenLabsAudio(
+            `${ELEVENLABS_BASE_URL}/v1/text-to-dialogue`,
+            requestBody,
+            apiKey,
+            outputFormat
+        );
+
+        res.json({
+            success: true,
+            mimeType,
+            audioContent: Buffer.from(response.data).toString("base64"),
+        });
+    } catch (error) {
+        console.error("Errore sintesi dialogo ElevenLabs:", elevenLabsMessage(error));
         res.status(elevenLabsStatus(error)).json({ error: elevenLabsMessage(error) });
     }
 });

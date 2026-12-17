@@ -77,6 +77,110 @@
   text-align: right;
 }
 
+.elevenlabs-audio-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background-color: #121214;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+}
+
+.elevenlabs-audio-tags-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--gray-6);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.elevenlabs-emphasis-button {
+  min-height: 26px;
+  padding: 3px 10px;
+  color: var(--gray-7);
+  background-color: var(--panel-raised);
+  border: 1px solid var(--panel-border);
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.elevenlabs-emphasis-button:hover {
+  color: var(--text-color);
+  border-color: var(--gray-3);
+}
+
+.elevenlabs-audio-tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.elevenlabs-tag-chip {
+  min-height: 26px;
+  padding: 3px 9px;
+  color: var(--gray-6);
+  background-color: #1b1b1f;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.elevenlabs-tag-chip:hover {
+  color: var(--text-color);
+  background-color: #26262a;
+  border-color: var(--gray-4);
+}
+
+.elevenlabs-tags-hint {
+  margin: 0;
+  color: var(--gray-5);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.elevenlabs-limit-banner {
+  margin: 0;
+  padding: 9px 11px;
+  color: #f0c9a8;
+  background-color: #2e2118;
+  border: 1px solid #5a3a22;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.elevenlabs-limit-banner.warning {
+  color: #d7b98c;
+  background-color: #2a2318;
+  border-color: #4a3a22;
+}
+
+.elevenlabs-limit-banner.blocked {
+  color: #ffb4b4;
+  background-color: #3a2022;
+  border-color: #7a4040;
+  font-weight: 600;
+}
+
+.elevenlabs-tags-warning {
+  margin: 0;
+  padding: 8px 10px;
+  color: #d7b98c;
+  background-color: #2a2318;
+  border: 1px solid #4a3a22;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 @media (max-width: 520px) {
   .elevenlabs-settings-grid {
     grid-template-columns: 1fr;

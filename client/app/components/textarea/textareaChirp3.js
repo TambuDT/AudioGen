@@ -144,7 +144,10 @@ function TextsectionChirp3({ voiceName, onCreate, synthesisRequest }) {
         {loading ? (
           <p className="testo-generazione-in-corso">Generazione in corso...</p>
         ) : (
-          <AudioPlayer audioSrc={audioSrc}></AudioPlayer>
+          <AudioPlayer
+            audioSrc={audioSrc}
+            downloadName="spot-chirp3.wav"
+          ></AudioPlayer>
         )}
       </section>
 

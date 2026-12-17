@@ -54,7 +54,8 @@
 }
 
 .logout-button,
-.sintetizza-button {
+.sintetizza-button,
+.limits-nav-button {
   height: 36px;
   display: flex;
   align-items: center;
@@ -68,14 +69,23 @@
   transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
 }
 
-.logout-button {
-  min-width: 90px;
+.logout-button,
+.limits-nav-button {
   color: var(--gray-6);
   background-color: var(--panel);
   border: 1px solid var(--panel-border);
 }
 
-.logout-button:hover {
+.logout-button {
+  min-width: 90px;
+}
+
+.limits-nav-button {
+  color: var(--gray-7);
+}
+
+.logout-button:hover,
+.limits-nav-button:hover {
   color: var(--text-color);
   border-color: var(--gray-3);
 }
@@ -114,7 +124,8 @@
   }
 
   .sintetizza-button,
-  .logout-button {
+  .logout-button,
+  .limits-nav-button {
     min-width: 0;
     padding: 0 11px;
   }

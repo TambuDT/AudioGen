@@ -4,7 +4,7 @@ import { faPlay, faPause, faDownload } from '@fortawesome/free-solid-svg-icons';
 import React, { useRef, useState, useEffect } from "react";
 import './audioPlayer.css';
 
-function AudioPlayer({ audioSrc, showDownload = true }) {
+function AudioPlayer({ audioSrc, showDownload = true, downloadName = "audio" }) {
     const audioRef = useRef(null);
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
@@ -95,7 +95,7 @@ function AudioPlayer({ audioSrc, showDownload = true }) {
             />
             <span className="custom-audio-player-time">{formatTime(duration)}</span>
             {showDownload && (
-                <a className='custom-audio-player-download' href={audioSrc} download aria-label="Scarica audio">
+                <a className='custom-audio-player-download' href={audioSrc} download={downloadName} aria-label="Scarica audio">
                    <FontAwesomeIcon icon={faDownload} />
                 </a>
             )}

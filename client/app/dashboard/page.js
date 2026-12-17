@@ -17,6 +17,12 @@ function Dashboard() {
   const [arrayCreazioni, setArrayCreazioni] = useState([]);
   const [voice, setVoice] = useState();
   const [elevenLabsVoice, setElevenLabsVoice] = useState(null);
+  const [elevenLabsMultiSpeaker, setElevenLabsMultiSpeaker] = useState(false);
+  const [elevenLabsLimitBlocked, setElevenLabsLimitBlocked] = useState(false);
+  const [elevenLabsSpeakerVoices, setElevenLabsSpeakerVoices] = useState({
+    speaker_1: "",
+    speaker_2: "",
+  });
   const [model, setModel] = useState("GeminiTTS");
   const [promptStyle, setPromptStyle] = useState("");
   const [geminiMultiSpeaker, setGeminiMultiSpeaker] = useState(false);
@@ -45,10 +51,21 @@ function Dashboard() {
   const handleModelChange = (nextModel) => {
     setModel(nextModel);
     if (nextModel !== "GeminiTTS") setGeminiMultiSpeaker(false);
+    if (nextModel !== "ElevenLabs") {
+      setElevenLabsMultiSpeaker(false);
+      setElevenLabsLimitBlocked(false);
+    }
   };
 
   const canSynthesize = model === "ElevenLabs"
-    ? Boolean(elevenLabsVoice?.voiceId)
+    ? !elevenLabsLimitBlocked &&
+      (elevenLabsMultiSpeaker
+        ? Boolean(
+            elevenLabsSpeakerVoices.speaker_1 &&
+            elevenLabsSpeakerVoices.speaker_2 &&
+            elevenLabsSpeakerVoices.speaker_1 !== elevenLabsSpeakerVoices.speaker_2
+          )
+        : Boolean(elevenLabsVoice?.voiceId))
     : model === "GeminiTTS" && geminiMultiSpeaker
       ? Boolean(
           speakerVoices.speaker_1 &&
@@ -68,6 +85,14 @@ function Dashboard() {
               <ElevenLabsVoiceSelector
                 onVoiceChange={setElevenLabsVoice}
                 selectedVoiceId={elevenLabsVoice?.voiceId}
+                speakerMode={elevenLabsMultiSpeaker ? "multi" : "single"}
+                speakerVoices={elevenLabsSpeakerVoices}
+                onSpeakerVoiceChange={(speakerId, voiceId) =>
+                  setElevenLabsSpeakerVoices((previous) => ({
+                    ...previous,
+                    [speakerId]: previous[speakerId] === voiceId ? "" : voiceId,
+                  }))
+                }
               />
             ) : (
               <VoiceSelector
@@ -100,6 +125,10 @@ function Dashboard() {
               voice={elevenLabsVoice}
               onCreate={addCreazione}
               synthesisRequest={synthesisRequest}
+              speakerMode={elevenLabsMultiSpeaker ? "multi" : "single"}
+              speakerVoices={elevenLabsSpeakerVoices}
+              onSpeakerModeChange={setElevenLabsMultiSpeaker}
+              onLimitBlockedChange={setElevenLabsLimitBlocked}
             />
           ) : (
             <TextsectionChirp3
